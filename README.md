@@ -1,85 +1,43 @@
-# Montréal Tow Risk Project
+# Montréal tow risk
 
-This repository brings together the supplied data preparation notebook and the
-Part C modelling analyses. It follows the A–E team responsibilities in the
-final analysis plan. Team letters refer to responsibilities, not model versions.
+Start with [Tow_Risk.ipynb](Tow_Risk.ipynb). All six figures and the computed tables are visible in the executed notebook.
 
-## Team responsibilities and files
+## Run from the project root
 
-| Role | Responsibility | Available work |
-| --- | --- | --- |
-| A | Prepare towing and weather data; build the complete borough/day panel and past-weather features | `Part_A_Tow_Risk.ipynb` and `data/processed/tow_risk_clean.csv` were supplied |
-| B | Explore snowfall timing, correlations, monthly/weekday patterns; merge and edit the report | No Person B notebook or report was supplied; see `B_exploration/README.md` |
-| C | Fit the OLS ladder, estimate borough snow associations, and explain model results | `part_c/Part_C_Tow_Risk.ipynb` and `part_c/part_c_analysis.py` |
-| C extension | Compare stronger next-day forecasts with simple baselines using earlier validation years | `part_c_improved/Part_C_Forecast_Improvement.ipynb` and `part_c_improved/forecast_improvement.py` |
-| D | Final benchmark validation, rolling checks, residual diagnostics and limitations | No standalone Person D submission was supplied; some forecast comparisons are included in the C extension |
-| E | Framing, recommendations, report conclusion and presentation coordination | No Person E submission is included |
+With the dependencies installed, choose **Restart Kernel and Run All** in the notebook, or run this command.
 
-The supplied Part A notebook is preserved as received. Part C code and its
-forecasting extension were developed with Codex assistance. These files do not
-establish who completed the team's other sections. Add teammates' actual
-submissions before assigning them credit or marking their sections complete.
+```powershell
+python scripts/run.py
+```
 
-## Repository contents
+The command runs the same notebook in a fresh kernel using the launching Python environment. It replaces the saved notebook outputs after success. It regenerates CSVs in `results/` and PNGs in `results/figures/`. Saved outputs omit execution counters.
 
-- `Part_A_Tow_Risk.ipynb`: supplied data preparation notebook.
-- `data/processed/tow_risk_clean.csv`: supplied 34,119-row borough/day panel.
-- `montreal_weather_2020.csv` through `montreal_weather_2026.csv`: supplied weather.
-- `B_exploration/`: location reserved for B's actual exploration submission.
-- `part_c/`: original OLS analysis, coefficients and borough-effect calculations.
-- `part_c/handoff/model_input.csv`: model input after the past-only temperature repair.
-- `part_c_improved/`: next-day forecasting extension and reproducible validation.
-- `docs/analysis_plan.docx`: supplied team scope and ownership reference.
+The analysis runs independently of LaTeX. To check a separate report against the exported CSVs, use `python -m scripts.check_report "path/to/Tow_Risk.tex"` with the actual file path.
 
-Generated model binaries, reports, charts, slide files, ZIPs and prediction
-exports are excluded from Git. They can be regenerated from the notebooks.
-The original source files remain available locally.
-
-## Run the project
-
-Use Python 3.12. From this repository root:
+For a fresh Windows environment, use Python 3.12.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe scripts/run.py
 ```
 
-Open the repository folder in VS Code or start Jupyter from this root. Run the
-notebook cells in order, using that Python environment.
+## Find a result
 
-1. **A data preparation:** open `Part_A_Tow_Risk.ipynb`. It requires the seven
-   weather files and `remorquages.csv` in this root. The raw towing file is
-   available locally but excluded from Git because of its size. Obtain it from
-   the team's shared data source for a fresh checkout. Its filename, original
-   date and borough fields are checked by the notebook.
-2. **C original models:** run `python part_c/part_c_analysis.py`, or open
-   `part_c/Part_C_Tow_Risk.ipynb`. These use the included cleaned panel and
-   weather files. The optional raw-count check runs if `remorquages.csv` is present.
-3. **C forecasting extension:** run `python part_c_improved/forecast_improvement.py`,
-   or open its notebook. It uses the included repaired model input and can run
-   without rerunning A or C first.
-4. **B exploration:** add B's actual notebook when available; it should read the
-   shared cleaned panel. Its required analyses are listed in `B_exploration/README.md`.
+| Report section | Calculation | Evidence in results/ |
+| --- | --- | --- |
+| Data and preparation · A1–A2 | [data.py](scripts/data.py) checks the complete panel and rebuilds prior weather | A2_annual_counts.csv, temperature_audit.csv, model_input.csv |
+| Initial exploration · A3 and Figures A1–A4 | [exploration.py](scripts/exploration.py) compares snow timing and February 2025 predictions | snow_correlations.csv, A2_snow_bins.csv, A3_cap.csv |
+| Methods | [models.py](scripts/models.py) defines formulas and candidates. [validation.py](scripts/validation.py) selects from earlier years | validation.csv, model_ladder.csv |
+| Borough interpretation · 1, A4–A5 and Figure 1 | [boroughs.py](scripts/boroughs.py) reuses the final M3 fit | 1_scenario.csv, A4_snow_slopes.csv, A5_coefficients.csv |
+| Validation · 2, A6–A8 | [validation.py](scripts/validation.py) scores one set of predictions and counts alerts | 2_forecasts.csv, A6_accuracy.csv, A7_rolling.csv, A8_alerts.csv |
+| Diagnostics · A9 and Figure A5 | [figures.py](scripts/figures.py) plots all six figures and tests residuals | A9_residuals.csv |
+| Forecast choice and recommendations | [validation.py](scripts/validation.py) and [exploration.py](scripts/exploration.py) | bootstrap.csv, borough_MASE.csv, storm_days.csv |
 
-The scripts write generated results to their respective analysis folders.
+To audit a specific day, start with `city_day.csv` for citywide alerts and `predictions.csv` for the 17 underlying borough forecasts. Predictions are clipped to zero before scoring. MASE uses each borough’s training error from predicting the same weekday a week earlier. Selection uses 2023–24 and 2024–25. July 2025 through June 2026 was previously inspected, so the final comparison is exploratory. All forecasts assume yesterday’s observed counts are available.
 
-## Model and data interpretation
+## Analysis inputs
 
-The original required models use OLS on `log(tows + 1)` and train through June
-2025, with July 2025–June 2026 as the test year. Their snow slopes describe
-adjusted associations. A temperature interpolation look-ahead issue in the
-supplied preparation was repaired for modelling, without changing A's notebook
-or original cleaned CSV.
+The reproducible run starts with [the supplied borough-day panel](data/processed/tow_risk_clean.csv) and the seven root weather files. It rebuilds the past-only temperature repair and the model input each time. Rebuilding the initial counts from raw events would require `remorquages.csv`, which is absent.
 
-The forecasting extension uses recent observed towing counts and learns a
-correction to yesterday's count. Model selection uses two earlier validation
-years. It is a daily one-step forecast and assumes yesterday's counts are
-available in time. It is not a street-level towing probability or a reliable
-warning before every new operation. The final-year original OLS score had
-already been inspected, so confirmation should use a future winter.
-
-## Contribution tracking
-
-Each teammate should add their own notebook and a short description of what
-they contributed. The team plan defines A–E roles but does not assign verified
-individual names in this repository. Person B's submission is currently missing.
+Part C and the forecasting extension were developed with Codex assistance.
